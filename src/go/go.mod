@@ -1,6 +1,6 @@
 module github.com/netdata/netdata/go/plugins
 
-go 1.22.0
+go 1.24
 
 replace github.com/prometheus/prometheus => github.com/prometheus/prometheus v0.50.1
 
@@ -42,7 +42,7 @@ require (
 	github.com/prometheus/prometheus v2.5.0+incompatible
 	github.com/stretchr/testify v1.9.0
 	github.com/tidwall/gjson v1.17.3
-	github.com/valyala/fastjson v1.6.4
+	github.com/valyala/fastjson v1.6.10
 	github.com/vmware/govmomi v0.42.0
 	go.mongodb.org/mongo-driver v1.16.1
 	golang.org/x/net v0.28.0
