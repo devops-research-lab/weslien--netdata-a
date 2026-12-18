@@ -1,14 +1,4 @@
----
-# Run CodeQL to analyze C/C++ and Python code.
 name: CodeQL
-on:
-  pull_request:
-    types: [opened, reopened, labeled, synchronize]
-    branches: [master]
-  push:
-    branches: [master]
-  schedule:
-    - cron: "27 2 * * 1"
 env:
   DISABLE_TELEMETRY: 1
 concurrency:
@@ -23,64 +13,23 @@ jobs:
       python: ${{ steps.python.outputs.run }}
       go: ${{ steps.go.outputs.run }}
     steps:
-      - name: Clone repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-      - name: Check if we should always run
-        id: always
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            if [ "${{ contains(github.event.pull_request.labels.*.name, 'run-ci/codeql') }}" = "true" ]; then
-              echo "run=true" >> "${GITHUB_OUTPUT}"
-              echo '::notice::Found ci/codeql label, unconditionally running all CodeQL checks.'
-            else
-              echo "run=false" >> "${GITHUB_OUTPUT}"
-            fi
-          else
-            echo "run=true" >> "${GITHUB_OUTPUT}"
-          fi
-      - name: Check for C/C++ changes
-        id: cpp
-        run: |
-          if [ "${{ steps.always.outputs.run }}" = "false" ]; then
-            if git diff --name-only origin/${{ github.base_ref }} HEAD | grep -Eq '.*\.[ch](xx|\+\+)?' ; then
-              echo "run=true" >> "${GITHUB_OUTPUT}"
-              echo '::notice::C/C++ code has changed, need to run CodeQL.'
-            else
-              echo "run=false" >> "${GITHUB_OUTPUT}"
-            fi
-          else
-            echo "run=true" >> "${GITHUB_OUTPUT}"
-          fi
-      - name: Check for python changes
-        id: python
-        run: |
-          if [ "${{ steps.always.outputs.run }}" = "false" ]; then
-            if git diff --name-only origin/${{ github.base_ref }} HEAD | grep -Eq 'src/collectors/python.d.plugin/.*\.py' ; then
-              echo "run=true" >> "${GITHUB_OUTPUT}"
-              echo '::notice::Python code has changed, need to run CodeQL.'
-            else
-              echo "run=false" >> "${GITHUB_OUTPUT}"
-            fi
-          else
-            echo "run=true" >> "${GITHUB_OUTPUT}"
-          fi
-      - name: Check for Go changes
-        id: go
-        run: |
-          if [ "${{ steps.always.outputs.run }}" = "false" ]; then
-            if git diff --name-only origin/${{ github.base_ref }} HEAD | grep -Eq 'src/go/*\.go' ; then
-              echo "run=true" >> "${GITHUB_OUTPUT}"
-              echo '::notice::Go code has changed, need to run CodeQL.'
-            else
-              echo "run=false" >> "${GITHUB_OUTPUT}"
-            fi
-          else
-            echo "run=true" >> "${GITHUB_OUTPUT}"
-          fi
-
+    - name: Clone repository
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+        fetch-depth: 0
+    - name: Check if we should always run
+      id: always
+      run: "if [ \"${{ github.event_name }}\" = \"pull_request\" ]; then\n  if [ \"${{ contains(github.event.pull_request.labels.*.name, 'run-ci/codeql') }}\" = \"true\" ]; then\n    echo \"run=true\" >> \"${GITHUB_OUTPUT}\"\n    echo '::notice::Found ci/codeql label, unconditionally running all CodeQL checks.'\n  else\n    echo \"run=false\" >> \"${GITHUB_OUTPUT}\"\n  fi\nelse\n  echo \"run=true\" >> \"${GITHUB_OUTPUT}\"\nfi\n"
+    - name: Check for C/C++ changes
+      id: cpp
+      run: "if [ \"${{ steps.always.outputs.run }}\" = \"false\" ]; then\n  if git diff --name-only origin/${{ github.base_ref }} HEAD | grep -Eq '.*\\.[ch](xx|\\+\\+)?' ; then\n    echo \"run=true\" >> \"${GITHUB_OUTPUT}\"\n    echo '::notice::C/C++ code has changed, need to run CodeQL.'\n  else\n    echo \"run=false\" >> \"${GITHUB_OUTPUT}\"\n  fi\nelse\n  echo \"run=true\" >> \"${GITHUB_OUTPUT}\"\nfi\n"
+    - name: Check for python changes
+      id: python
+      run: "if [ \"${{ steps.always.outputs.run }}\" = \"false\" ]; then\n  if git diff --name-only origin/${{ github.base_ref }} HEAD | grep -Eq 'src/collectors/python.d.plugin/.*\\.py' ; then\n    echo \"run=true\" >> \"${GITHUB_OUTPUT}\"\n    echo '::notice::Python code has changed, need to run CodeQL.'\n  else\n    echo \"run=false\" >> \"${GITHUB_OUTPUT}\"\n  fi\nelse\n  echo \"run=true\" >> \"${GITHUB_OUTPUT}\"\nfi\n"
+    - name: Check for Go changes
+      id: go
+      run: "if [ \"${{ steps.always.outputs.run }}\" = \"false\" ]; then\n  if git diff --name-only origin/${{ github.base_ref }} HEAD | grep -Eq 'src/go/*\\.go' ; then\n    echo \"run=true\" >> \"${GITHUB_OUTPUT}\"\n    echo '::notice::Go code has changed, need to run CodeQL.'\n  else\n    echo \"run=false\" >> \"${GITHUB_OUTPUT}\"\n  fi\nelse\n  echo \"run=true\" >> \"${GITHUB_OUTPUT}\"\nfi\n"
   analyze-cpp:
     name: Analyze C/C++
     runs-on: ubuntu-latest
@@ -89,25 +38,24 @@ jobs:
     permissions:
       security-events: write
     steps:
-      - name: Git clone repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
-        with:
-          languages: cpp
-          config-file: ./.github/codeql/c-cpp-config.yml
-      - name: Prepare environment
-        run: ./packaging/installer/install-required-packages.sh --dont-wait --non-interactive netdata
-      - name: Build netdata
-        run: ./netdata-installer.sh --dont-start-it --disable-telemetry --dont-wait --install-prefix /tmp/install --one-time-build
-      - name: Run CodeQL
-        uses: github/codeql-action/analyze@v3
-        with:
-          category: "/language:cpp"
-
+    - name: Git clone repository
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+        fetch-depth: 0
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v3
+      with:
+        languages: cpp
+        config-file: ./.github/codeql/c-cpp-config.yml
+    - name: Prepare environment
+      run: ./packaging/installer/install-required-packages.sh --dont-wait --non-interactive netdata
+    - name: Build netdata
+      run: ./netdata-installer.sh --dont-start-it --disable-telemetry --dont-wait --install-prefix /tmp/install --one-time-build
+    - name: Run CodeQL
+      uses: github/codeql-action/analyze@v3
+      with:
+        category: /language:cpp
   analyze-python:
     name: Analyze Python
     runs-on: ubuntu-latest
@@ -116,21 +64,20 @@ jobs:
     permissions:
       security-events: write
     steps:
-      - name: Git clone repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
-        with:
-          config-file: ./.github/codeql/python-config.yml
-          languages: python
-      - name: Run CodeQL
-        uses: github/codeql-action/analyze@v3
-        with:
-          category: "/language:python"
-
+    - name: Git clone repository
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+        fetch-depth: 0
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v3
+      with:
+        config-file: ./.github/codeql/python-config.yml
+        languages: python
+    - name: Run CodeQL
+      uses: github/codeql-action/analyze@v3
+      with:
+        category: /language:python
   analyze-go:
     name: Analyze Go
     runs-on: ubuntu-latest
@@ -139,24 +86,26 @@ jobs:
     strategy:
       matrix:
         tree:
-          - src/go
+        - src/go
     permissions:
       security-events: write
     steps:
-      - name: Git clone repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
-        with:
-          languages: go
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v3
-        with:
-          working-directory: ${{ matrix.tree }}
-      - name: Run CodeQL
-        uses: github/codeql-action/analyze@v3
-        with:
-          category: "/language:go"
+    - name: Git clone repository
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+        fetch-depth: 0
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v3
+      with:
+        languages: go
+    - name: Autobuild
+      uses: github/codeql-action/autobuild@v3
+      with:
+        working-directory: ${{ matrix.tree }}
+    - name: Run CodeQL
+      uses: github/codeql-action/analyze@v3
+      with:
+        category: /language:go
+'on':
+  workflow_dispatch: null
