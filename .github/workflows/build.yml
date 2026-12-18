@@ -225,7 +225,7 @@ jobs:
     - name: Build
       if: github.event_name == 'workflow_dispatch' && needs.file-check.outputs.run == 'true'
       id: build
-      uses: nick-fields/retry@v3
+      uses: nick-fields/retry@v4
       with:
         timeout_minutes: 180
         max_attempts: 3
